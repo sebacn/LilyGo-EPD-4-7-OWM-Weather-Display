@@ -1,0 +1,88 @@
+name: Release firmware
+
+# Publishes firmware binaries for a version tag, modeled on the indoor/outdoor
+# release workflows in sebacn/firmware-one-openair.
+#
+# Push a tag vMAJOR.MINOR or vMAJOR.MINOR.PATCH (this repository already has
+# v1.0) to build both PlatformIO envs and attach, for each env:
+#   <env>.bin          app image
+#   <env>-factory.bin  bootloader + partitions + app, for a first flash at 0x0
+# Plus SHA256SUMS. The Actions tab can also run this workflow by hand; a
+# branch dispatch builds the images as artifacts and does not create a release.
+# If the GitHub release already exists, assets are uploaded with --clobber.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-firmware
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-release-${{ hashFiles('platformio.ini', 'extra_script.py', 'boards/**') }}
+          restore-keys: pio-release-
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+      - name: Build and make the assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          boot_app0=$(find ~/.platformio/packages/framework-arduinoespressif32/tools/partitions -name boot_app0.bin | head -1)
+          for env in esp32dev T5-ePaper; do
+            pio run -e "$env"
+            b=".pio/build/$env"
+            cp "$b/firmware.bin" "dist/${env}.bin"
+            python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin \
+              -o "dist/${env}-factory.bin" --flash_mode keep --flash_size keep \
+              0x1000 "$b/bootloader.bin" 0x8000 "$b/partitions.bin" \
+              0xe000 "$boot_app0" 0x10000 "$b/firmware.bin"
+          done
+          (cd dist && sha256sum *.bin | tee SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-release
+          path: dist/
+          retention-days: 14
+      - name: Create or update the GitHub release
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if ! [[ "$tag" =~ ^v[0-9]+(\.[0-9]+){1,2}$ ]]; then
+            echo "::error::'$tag' is not vMAJOR.MINOR or vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.bin dist/SHA256SUMS --clobber
+          else
+            gh release create "$tag" dist/*.bin dist/SHA256SUMS \
+              --target "$GITHUB_SHA" \
+              --title "Firmware ${tag}" \
+              --generate-notes
+          fi
+          echo "Released [$tag](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"

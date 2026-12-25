@@ -15,7 +15,7 @@
 #include <RTClib.h>
 #include "units.h"
 #include "aqi_metric.h"
-#include "loginfo.h"
+#include "logInfo.h"
 
 #include "fonts/opensans8b.h"
 #include "fonts/opensans10b.h"

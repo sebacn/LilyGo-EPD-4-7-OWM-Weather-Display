@@ -350,7 +350,7 @@ LilyGo-EPD-4-7-OWM-Weather-Display/
 ├── lang.h                         # Internationalization
 ├── units.h                        # Unit conversion utilities
 ├── aqi_metric.h                   # Air quality calculations
-├── loginfo.h                      # Logging system
+├── logInfo.h                      # Logging system
 ├── platformio.ini                 # Build configuration
 ├── assets/                        # Images and documentation
 ├── fonts/                         # Font files

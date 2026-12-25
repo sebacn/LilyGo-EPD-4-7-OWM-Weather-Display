@@ -20,7 +20,7 @@
 #include "forecast_record.h"
 #include "lang.h"
 #include "config.h"
-#include "loginfo.h"
+#include "logInfo.h"
 #include "driver/rtc_io.h"
 //#include "driver/adc.h"
 //#include "esp_adc_cal.h"
