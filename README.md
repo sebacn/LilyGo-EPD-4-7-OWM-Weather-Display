@@ -26,3 +26,9 @@ To compile you will need following libraries
 * https://github.com/bblanchon/ArduinoJson
 
 In board manager choose ESP32 Dev Module with PSRAM Enabled
+
+# GitHub firmware builds
+
+Pull requests that change firmware sources run the **Firmware** workflow. It builds the `esp32dev` and `T5-ePaper` PlatformIO environments and attaches each `firmware.bin` as a downloadable artifact. Push a `v*` tag to publish those binaries, factory images, and `SHA256SUMS` on the matching GitHub release.
+
+`owm_credentials.h` in this repository holds empty defaults. Wi-Fi, the OpenWeatherMap key, and location are entered on the device setup portal, so CI does not need secrets.
